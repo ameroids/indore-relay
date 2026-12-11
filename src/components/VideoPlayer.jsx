@@ -234,6 +234,9 @@ export default function VideoPlayer() {
       <div className="video-player__meta">
         <h3>{PROTECTED_VIDEO.title}</h3>
         <p>{PROTECTED_VIDEO.description}</p>
+        {PROTECTED_VIDEO.notice && (
+          <p><strong>{PROTECTED_VIDEO.notice}</strong></p>
+        )}
       </div>
     </div>
   )

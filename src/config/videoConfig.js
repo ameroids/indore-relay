@@ -24,7 +24,8 @@
 export const PROTECTED_VIDEO = {
   id: 'dQw4w9WgXcQ',
   title: 'Saify Nagar Indore Relay — Lazimul-Firash',
-  description: 'This session is available exclusively to authorized ITS holders. Please note that there is no raza for iddat homes.'
+  description: 'This session is available exclusively to authorized ITS holders.',
+  notice: 'Please note that there is no raza for iddat homes.'
 }
 
 // Passed straight to the YouTube IFrame API as playerVars.
