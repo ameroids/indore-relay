@@ -1,4 +1,4 @@
-export const APP_NAME = 'Indore Relay'
+export const APP_NAME = 'Saify Nagar Indore Relay'
 export const APP_TAGLINE = 'Secure access. Simple relay.'
 
 // How long a user session stays valid without activity (ms).
