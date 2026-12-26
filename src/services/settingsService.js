@@ -24,11 +24,10 @@ class SettingsService {
 
     if (error) {
       console.error('Failed to load video ID from settings', error)
-      // Fallback ID if row doesn't exist
-      return 'dQw4w9WgXcQ'
+      return ''
     }
-    
-    return data.video_id
+
+    return data?.video_id || ''
   }
 
   async setVideoId(videoId) {

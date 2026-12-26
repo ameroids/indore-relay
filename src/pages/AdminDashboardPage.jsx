@@ -7,6 +7,7 @@ import Modal from '../components/Modal'
 import Alert from '../components/Alert'
 import { itsService } from '../services/itsService'
 import { settingsService, extractYouTubeId } from '../services/settingsService'
+import { ADMIN_CREDENTIALS } from '../config/adminConfig'
 import { validateITS } from '../utils/validators'
 
 export default function AdminDashboardPage() {
@@ -18,6 +19,8 @@ export default function AdminDashboardPage() {
   const [adding, setAdding] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(null)
   const [confirmClearAll, setConfirmClearAll] = useState(false)
+  const [clearAllPassword, setClearAllPassword] = useState('')
+  const [clearAllError, setClearAllError] = useState(null)
   const [clearingAll, setClearingAll] = useState(false)
   const [uploadingExcel, setUploadingExcel] = useState(false)
   const [excelFeedback, setExcelFeedback] = useState(null)
@@ -39,7 +42,7 @@ export default function AdminDashboardPage() {
     const list = await itsService.list()
     setRecords(list)
     const currentVideoId = await settingsService.getVideoId()
-    setVideoLink(`https://youtube.com/watch?v=${currentVideoId}`)
+    setVideoLink(currentVideoId ? `https://youtube.com/watch?v=${currentVideoId}` : '')
   }
 
   useEffect(() => {
@@ -104,15 +107,29 @@ export default function AdminDashboardPage() {
     await refresh()
   }
 
-  const handleClearAll = async () => {
+  const openClearAllModal = () => {
+    setClearAllPassword('')
+    setClearAllError(null)
+    setConfirmClearAll(true)
+  }
+
+  const handleClearAll = async (e) => {
+    e?.preventDefault()
+    if (clearAllPassword !== ADMIN_CREDENTIALS.password) {
+      setClearAllError('Incorrect admin password.')
+      return
+    }
+
     setClearingAll(true)
+    setClearAllError(null)
     try {
       await itsService.removeAll()
+      setClearAllPassword('')
       setConfirmClearAll(false)
       setExcelFeedback(null)
       await refresh()
     } catch (err) {
-      setExcelFeedback({ type: 'error', text: err.message || 'Failed to clear all ITS numbers.' })
+      setClearAllError(err.message || 'Failed to clear all ITS numbers.')
     } finally {
       setClearingAll(false)
     }
@@ -228,9 +245,10 @@ export default function AdminDashboardPage() {
   const handleSaveSettings = async (e) => {
     e.preventDefault()
     setSettingsError(null)
-    
-    const videoId = extractYouTubeId(videoLink)
-    if (!videoId) {
+
+    const trimmed = videoLink.trim()
+    const videoId = trimmed ? extractYouTubeId(trimmed) : ''
+    if (trimmed && !videoId) {
       setSettingsError('Could not extract a valid YouTube video ID from that link.')
       return
     }
@@ -239,8 +257,7 @@ export default function AdminDashboardPage() {
     try {
       await settingsService.setVideoId(videoId)
       setSettingsOpen(false)
-      // re-format the link to be clean
-      setVideoLink(`https://youtube.com/watch?v=${videoId}`)
+      setVideoLink(videoId ? `https://youtube.com/watch?v=${videoId}` : '')
     } catch (err) {
       setSettingsError(err.message)
     } finally {
@@ -277,7 +294,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             className="admin-dashboard__clear"
-            onClick={() => setConfirmClearAll(true)}
+            onClick={openClearAllModal}
             disabled={records.length === 0}
           >
             Clear All
@@ -442,14 +459,26 @@ export default function AdminDashboardPage() {
 
       <Modal
         open={confirmClearAll}
-        title="Clear all ITS numbers"
+        title="Warning: Clear all ITS numbers"
         onClose={() => setConfirmClearAll(false)}
       >
-        <div className="confirm-delete">
-          <p>
-            Remove all <strong>{records.length}</strong> ITS numbers? All users will lose access immediately.
-          </p>
-          <div className="confirm-delete__actions">
+        <form className="confirm-delete" onSubmit={handleClearAll}>
+          <Alert tone="error">
+            This will permanently remove all <strong>{records.length}</strong> ITS numbers and revoke everyone&apos;s access immediately.
+          </Alert>
+          <label className="add-its-form__field" style={{ marginTop: '0.85rem' }}>
+            <span>Enter admin password to confirm</span>
+            <input
+              type="password"
+              autoFocus
+              value={clearAllPassword}
+              onChange={(e) => setClearAllPassword(e.target.value)}
+              placeholder="Admin password"
+              style={{ fontSize: '0.95rem', letterSpacing: 'normal' }}
+            />
+          </label>
+          {clearAllError && <Alert tone="error">{clearAllError}</Alert>}
+          <div className="confirm-delete__actions" style={{ marginTop: '1rem' }}>
             <button
               type="button"
               className="confirm-delete__cancel"
@@ -459,15 +488,14 @@ export default function AdminDashboardPage() {
               Cancel
             </button>
             <button
-              type="button"
+              type="submit"
               className="confirm-delete__confirm"
-              onClick={handleClearAll}
-              disabled={clearingAll}
+              disabled={clearingAll || !clearAllPassword}
             >
               {clearingAll ? 'Clearing…' : 'Clear All'}
             </button>
           </div>
-        </div>
+        </form>
       </Modal>
 
       <Modal

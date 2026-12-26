@@ -39,6 +39,11 @@ export default function VideoPlayer() {
         if (cancelled) return
         setVideoId(id)
 
+        if (!id) {
+          setStatus('empty')
+          return
+        }
+
         const YT = await loadYouTubeIframeApi()
         if (cancelled || !mountRef.current) return
 
@@ -168,6 +173,12 @@ export default function VideoPlayer() {
           <div className="video-player__status">
             <span className="video-player__spinner" aria-hidden="true" />
             <span>Loading session…</span>
+          </div>
+        )}
+        {status === 'empty' && (
+          <div className="video-player__status">
+            <p>The relay will start soon.</p>
+            <span>Please stay on this page or check back shortly.</span>
           </div>
         )}
         {status === 'error' && (

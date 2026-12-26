@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import SplashScreen from './components/SplashScreen'
 import { UserAuthProvider } from './hooks/useUserAuth'
 import { AdminAuthProvider } from './hooks/useAdminAuth'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -12,9 +14,12 @@ import AdminDashboardPage from './pages/AdminDashboardPage'
 import NotFoundPage from './pages/NotFoundPage'
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true)
+
   return (
     <UserAuthProvider>
       <AdminAuthProvider>
+        {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Navigate to="/login" replace />} />
