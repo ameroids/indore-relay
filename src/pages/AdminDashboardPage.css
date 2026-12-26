@@ -44,6 +44,28 @@
   background: var(--bg-hover);
 }
 
+.admin-dashboard__clear {
+  background: transparent;
+  color: var(--danger, #e5534b);
+  border: 1.5px solid color-mix(in srgb, var(--danger, #e5534b) 45%, transparent);
+  font-weight: 600;
+  font-size: 0.88rem;
+  padding: 0.65rem 1.1rem;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.15s var(--ease-out);
+  white-space: nowrap;
+}
+
+.admin-dashboard__clear:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger, #e5534b) 12%, transparent);
+}
+
+.admin-dashboard__clear:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .admin-dashboard__add {
   background: var(--accent);
   color: var(--accent-contrast);

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import * as XLSX from 'xlsx'
 import './AdminDashboardPage.css'
 import StatCard from '../components/StatCard'
 import ITSTable from '../components/ITSTable'
@@ -16,6 +17,11 @@ export default function AdminDashboardPage() {
   const [addError, setAddError] = useState(null)
   const [adding, setAdding] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(null)
+  const [confirmClearAll, setConfirmClearAll] = useState(false)
+  const [clearingAll, setClearingAll] = useState(false)
+  const [uploadingExcel, setUploadingExcel] = useState(false)
+  const [excelFeedback, setExcelFeedback] = useState(null)
+  const fileInputRef = useRef(null)
   
   // Settings state
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -92,6 +98,66 @@ export default function AdminDashboardPage() {
     await refresh()
   }
 
+  const handleClearAll = async () => {
+    setClearingAll(true)
+    try {
+      await itsService.removeAll()
+      setConfirmClearAll(false)
+      setExcelFeedback(null)
+      await refresh()
+    } catch (err) {
+      setExcelFeedback({ type: 'error', text: err.message || 'Failed to clear all ITS numbers.' })
+    } finally {
+      setClearingAll(false)
+    }
+  }
+
+  const handleExcelUpload = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setUploadingExcel(true)
+    setExcelFeedback(null)
+    try {
+      const buffer = await file.arrayBuffer()
+      const workbook = XLSX.read(buffer, { type: 'array' })
+      const found = new Set()
+
+      for (const sheetName of workbook.SheetNames) {
+        const sheet = workbook.Sheets[sheetName]
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' })
+        for (const row of rows) {
+          for (const cell of row) {
+            const raw = String(cell ?? '').trim()
+            if (!raw) continue
+            const result = validateITS(raw)
+            if (result.valid) {
+              found.add(result.value)
+            }
+          }
+        }
+      }
+
+      const validList = Array.from(found)
+      if (validList.length === 0) {
+        setExcelFeedback({ type: 'error', text: 'No valid 8-digit ITS numbers found in the uploaded file.' })
+        return
+      }
+
+      await itsService.addMany(validList)
+      await refresh()
+      setExcelFeedback({
+        type: 'success',
+        text: `Imported ${validList.length} ITS number${validList.length === 1 ? '' : 's'} from ${file.name}.`
+      })
+    } catch (err) {
+      setExcelFeedback({ type: 'error', text: err.message || 'Failed to parse Excel file.' })
+    } finally {
+      setUploadingExcel(false)
+    }
+  }
+
   const handleSaveSettings = async (e) => {
     e.preventDefault()
     setSettingsError(null)
@@ -123,8 +189,31 @@ export default function AdminDashboardPage() {
           <p>Manage which ITS numbers can sign in to Indore Relay.</p>
         </div>
         <div className="admin-dashboard__actions">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            onChange={handleExcelUpload}
+            style={{ display: 'none' }}
+          />
           <button type="button" className="admin-dashboard__settings" onClick={() => setSettingsOpen(true)}>
             Settings
+          </button>
+          <button
+            type="button"
+            className="admin-dashboard__settings"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadingExcel}
+          >
+            {uploadingExcel ? 'Uploading…' : 'Upload Excel'}
+          </button>
+          <button
+            type="button"
+            className="admin-dashboard__clear"
+            onClick={() => setConfirmClearAll(true)}
+            disabled={records.length === 0}
+          >
+            Clear All
           </button>
           <button type="button" className="admin-dashboard__add" onClick={() => setModalOpen(true)}>
             + Add ITS
@@ -148,6 +237,12 @@ export default function AdminDashboardPage() {
           className="admin-dashboard__search"
         />
       </div>
+
+      {excelFeedback && (
+        <Alert tone={excelFeedback.type === 'error' ? 'error' : 'info'}>
+          {excelFeedback.text}
+        </Alert>
+      )}
 
       <ITSTable records={filtered} onToggle={handleToggle} onDelete={setConfirmDelete} />
 
@@ -212,6 +307,36 @@ export default function AdminDashboardPage() {
             {savingSettings ? 'Saving…' : 'Save Settings'}
           </button>
         </form>
+      </Modal>
+
+      <Modal
+        open={confirmClearAll}
+        title="Clear all ITS numbers"
+        onClose={() => setConfirmClearAll(false)}
+      >
+        <div className="confirm-delete">
+          <p>
+            Remove all <strong>{records.length}</strong> ITS numbers? All users will lose access immediately.
+          </p>
+          <div className="confirm-delete__actions">
+            <button
+              type="button"
+              className="confirm-delete__cancel"
+              onClick={() => setConfirmClearAll(false)}
+              disabled={clearingAll}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="confirm-delete__confirm"
+              onClick={handleClearAll}
+              disabled={clearingAll}
+            >
+              {clearingAll ? 'Clearing…' : 'Clear All'}
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   )

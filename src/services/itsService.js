@@ -94,6 +94,15 @@ class SupabaseITSService {
     if (error) throw error
   }
 
+  async removeAll() {
+    const { error } = await supabase
+      .from('authorized_its')
+      .delete()
+      .not('id', 'is', null)
+
+    if (error) throw error
+  }
+
   async findByITS(itsNumber) {
     const its = String(itsNumber).trim()
     const { data, error } = await supabase
