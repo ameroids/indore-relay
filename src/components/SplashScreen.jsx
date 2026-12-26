@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { APP_NAME } from '../config/appConfig'
 import './SplashScreen.css'
+
+const SPLASH_SEEN_KEY = 'indoreRelay:splashSeen'
 
 const SCREEN_HTML =
   '<div class="relay-splash__ui"><span class="relay-splash__live">LIVE</span><div class="relay-splash__bars">' +
@@ -11,8 +13,31 @@ const EASE = 'cubic-bezier(.76,0,.18,1)'
 
 export default function SplashScreen({ onDone }) {
   const rootRef = useRef(null)
+  const [miniMode] = useState(() => {
+    try {
+      return window.localStorage.getItem(SPLASH_SEEN_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [miniExiting, setMiniExiting] = useState(false)
 
   useEffect(() => {
+    if (miniMode) {
+      const exitTimer = setTimeout(() => setMiniExiting(true), 550)
+      const doneTimer = setTimeout(() => onDone?.(), 850)
+      return () => {
+        clearTimeout(exitTimer)
+        clearTimeout(doneTimer)
+      }
+    }
+
+    try {
+      window.localStorage.setItem(SPLASH_SEEN_KEY, '1')
+    } catch {
+      // ignore storage errors
+    }
+
     const s = rootRef.current
     if (!s) return
 
@@ -158,7 +183,28 @@ export default function SplashScreen({ onDone }) {
       s.removeEventListener('keydown', onKeyDown)
       s.getAnimations({ subtree: true }).forEach((a) => a.cancel())
     }
-  }, [onDone])
+  }, [miniMode, onDone])
+
+  if (miniMode) {
+    return (
+      <div
+        className={`relay-mini-splash ${miniExiting ? 'relay-mini-splash--exit' : ''}`}
+        role="status"
+        aria-label={`Loading ${APP_NAME}`}
+      >
+        <div className="relay-mini-splash__card">
+          <div className="relay-mini-splash__bars" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <span className="relay-mini-splash__title">{APP_NAME}</span>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
