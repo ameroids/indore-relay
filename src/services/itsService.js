@@ -85,11 +85,38 @@ class SupabaseITSService {
     return this._mapRecord(data)
   }
 
+  async setActiveMany(ids, active) {
+    if (!ids || ids.length === 0) return
+    const updateData = { active }
+    if (!active) {
+      updateData.active_session_id = null
+      updateData.active_device_id = null
+      updateData.session_issued_at = null
+    }
+
+    const { error } = await supabase
+      .from('authorized_its')
+      .update(updateData)
+      .in('id', ids)
+
+    if (error) throw error
+  }
+
   async remove(id) {
     const { error } = await supabase
       .from('authorized_its')
       .delete()
       .eq('id', id)
+
+    if (error) throw error
+  }
+
+  async removeMany(ids) {
+    if (!ids || ids.length === 0) return
+    const { error } = await supabase
+      .from('authorized_its')
+      .delete()
+      .in('id', ids)
 
     if (error) throw error
   }

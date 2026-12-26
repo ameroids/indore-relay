@@ -15,6 +15,31 @@
   border-bottom: 1px solid var(--line-subtle);
 }
 
+.its-table--edit .its-table__row {
+  grid-template-columns: 32px 1.1fr 1.4fr 1fr 1.4fr;
+}
+
+.its-table--edit .its-table__row:not(.its-table__row--head) {
+  cursor: pointer;
+}
+
+.its-table__row--selected {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.its-table__check-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.its-table__checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .its-table__row:last-child {
   border-bottom: none;
 }

@@ -22,6 +22,12 @@ export default function AdminDashboardPage() {
   const [uploadingExcel, setUploadingExcel] = useState(false)
   const [excelFeedback, setExcelFeedback] = useState(null)
   const fileInputRef = useRef(null)
+
+  // Multi-select edit mode
+  const [editMode, setEditMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
   
   // Settings state
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -158,6 +164,67 @@ export default function AdminDashboardPage() {
     }
   }
 
+  const toggleEditMode = () => {
+    setEditMode((prev) => {
+      if (prev) setSelectedIds(new Set())
+      return !prev
+    })
+  }
+
+  const handleToggleSelect = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const handleToggleSelectAll = () => {
+    const allVisibleSelected =
+      filtered.length > 0 && filtered.every((r) => selectedIds.has(r.id))
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (allVisibleSelected) {
+        for (const r of filtered) next.delete(r.id)
+      } else {
+        for (const r of filtered) next.add(r.id)
+      }
+      return next
+    })
+  }
+
+  const handleBulkSetActive = async (active) => {
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+    setBulkBusy(true)
+    try {
+      await itsService.setActiveMany(ids, active)
+      setSelectedIds(new Set())
+      await refresh()
+    } catch (err) {
+      setExcelFeedback({ type: 'error', text: err.message || 'Bulk update failed.' })
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+    setBulkBusy(true)
+    try {
+      await itsService.removeMany(ids)
+      setSelectedIds(new Set())
+      setConfirmBulkDelete(false)
+      await refresh()
+    } catch (err) {
+      setExcelFeedback({ type: 'error', text: err.message || 'Bulk delete failed.' })
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
   const handleSaveSettings = async (e) => {
     e.preventDefault()
     setSettingsError(null)
@@ -236,7 +303,63 @@ export default function AdminDashboardPage() {
           onChange={(e) => setQuery(e.target.value.replace(/\D/g, '').slice(0, 8))}
           className="admin-dashboard__search"
         />
+        <button
+          type="button"
+          className={`admin-dashboard__edit-btn ${editMode ? 'admin-dashboard__edit-btn--active' : ''}`}
+          onClick={toggleEditMode}
+          disabled={records.length === 0}
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+          </svg>
+          {editMode ? 'Done' : 'Edit'}
+        </button>
       </div>
+
+      {editMode && (
+        <div className="admin-dashboard__bulk-bar">
+          <span className="admin-dashboard__bulk-count">
+            {selectedIds.size} selected
+          </span>
+          <div className="admin-dashboard__bulk-actions">
+            <button
+              type="button"
+              className="its-table__btn"
+              disabled={selectedIds.size === 0 || bulkBusy}
+              onClick={() => handleBulkSetActive(true)}
+            >
+              Enable
+            </button>
+            <button
+              type="button"
+              className="its-table__btn"
+              disabled={selectedIds.size === 0 || bulkBusy}
+              onClick={() => handleBulkSetActive(false)}
+            >
+              Disable
+            </button>
+            <button
+              type="button"
+              className="its-table__btn its-table__btn--danger"
+              disabled={selectedIds.size === 0 || bulkBusy}
+              onClick={() => setConfirmBulkDelete(true)}
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      )}
 
       {excelFeedback && (
         <Alert tone={excelFeedback.type === 'error' ? 'error' : 'info'}>
@@ -244,7 +367,15 @@ export default function AdminDashboardPage() {
         </Alert>
       )}
 
-      <ITSTable records={filtered} onToggle={handleToggle} onDelete={setConfirmDelete} />
+      <ITSTable
+        records={filtered}
+        onToggle={handleToggle}
+        onDelete={setConfirmDelete}
+        editMode={editMode}
+        selectedIds={selectedIds}
+        onToggleSelect={handleToggleSelect}
+        onToggleSelectAll={handleToggleSelectAll}
+      />
 
       <Modal open={modalOpen} title="Add ITS number" onClose={() => setModalOpen(false)}>
         <form className="add-its-form" onSubmit={handleAdd}>
@@ -334,6 +465,36 @@ export default function AdminDashboardPage() {
               disabled={clearingAll}
             >
               {clearingAll ? 'Clearing…' : 'Clear All'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={confirmBulkDelete}
+        title="Delete selected ITS numbers"
+        onClose={() => setConfirmBulkDelete(false)}
+      >
+        <div className="confirm-delete">
+          <p>
+            Remove <strong>{selectedIds.size}</strong> selected ITS number{selectedIds.size === 1 ? '' : 's'}? They will lose access immediately.
+          </p>
+          <div className="confirm-delete__actions">
+            <button
+              type="button"
+              className="confirm-delete__cancel"
+              onClick={() => setConfirmBulkDelete(false)}
+              disabled={bulkBusy}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="confirm-delete__confirm"
+              onClick={handleBulkDelete}
+              disabled={bulkBusy}
+            >
+              {bulkBusy ? 'Deleting…' : 'Delete Selected'}
             </button>
           </div>
         </div>
